@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Minesweeper Plus</title>
+    <style>
+        :root {
+            --bg: #f0f0f0;
+            --cell-size: 30px;
+            --hidden: #c6c6c6;
+            --revealed: #e4e4e4;
+        }
+
+        body { font-family: 'Segoe UI', sans-serif; display: flex; flex-direction: column; align-items: center; background: var(--bg); margin: 0; padding: 20px; }
+       
+        .controls { margin-bottom: 20px; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+       
+        button {
+            padding: 8px 15px; cursor: pointer; border: 2px solid #999;
+            background: white; font-weight: bold; transition: 0.2s;
+        }
+        button:hover { background: #ddd; }
+        button.active { background: #4CAF50; color: white; border-color: #388E3C; }
+
+        #game-info { margin-bottom: 10px; font-size: 1.2rem; font-weight: bold; }
+
+        /* Container to allow scrolling on the 50x50 grid */
+        .grid-container {
+            max-width: 95vw;
+            max-height: 70vh;
+            overflow: auto;
+            border: 4px solid #999;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+
+        #grid {
+            display: grid;
+            background-color: #999;
+            gap: 1px;
+        }
+
+        .cell {
+            width: var(--cell-size);
+            height: var(--cell-size);
+            background-color: var(--hidden);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            border: 2px outset #eee;
+            box-sizing: border-box;
+        }
+
+        .cell.revealed { background-color: var(--revealed); border: 0.5px solid #bbb; }
+        .cell.mine { background-color: #ff4d4d; }
+        .cell.flagged { background-color: #ffd700; }
+
+        .n1 { color: blue; } .n2 { color: green; } .n3 { color: red; }
+        .n4 { color: darkblue; } .n5 { color: darkred; }
+    </style>
+</head>
+<body>
+
+    <h1>Minesweeper Plus</h1>
+
+    <div class="controls">
+        <button onclick="changeDifficulty(10, 10, this)" class="active">10x10 (10)</button>
+        <button onclick="changeDifficulty(15, 25, this)">15x15 (25)</button>
+        <button onclick="changeDifficulty(20, 50, this)">20x20 (50)</button>
+        <button onclick="changeDifficulty(50, 250, this)">Minesweeper Plus 50x50 (250)</button>
+    </div>
+
+    <div id="game-info">
+        Mines: <span id="mine-count-display">10</span> |
+        <span id="status">Good Luck!</span>
+    </div>
+
+    <div class="grid-container">
+        <div id="grid"></div>
+    </div>
+
+    <script>
+        let currentSize = 10;
+        let currentMines = 10;
+        let board = [];
+        let revealedCount = 0;
+        let gameOver = false;
+
+        function changeDifficulty(size, mines, btn) {
+            currentSize = size;
+            currentMines = mines;
+           
+            // UI logic
+            document.querySelectorAll('.controls button').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById('mine-count-display').innerText = mines;
+           
+            initGame();
+        }
+
+        function initGame() {
+            board = [];
+            revealedCount = 0;
+            gameOver = false;
+            const gridDisplay = document.getElementById('grid');
+            const statusDisplay = document.getElementById('status');
+           
+            statusDisplay.innerText = "Good Luck!";
+            statusDisplay.style.color = "black";
+
+            // Setup CSS Grid dynamic columns
+            gridDisplay.style.gridTemplateColumns = `repeat(${currentSize}, var(--cell-size))`;
+
+            // Create Board Data
+            for (let r = 0; r < currentSize; r++) {
+                board[r] = [];
+                for (let c = 0; c < currentSize; c++) {
+                    board[r][c] = { isMine: false, revealed: false, flagged: false, count: 0, r, c };
+                }
+            }
+
+            // Place Mines
+            let placed = 0;
+            while (placed < currentMines) {
+                let r = Math.floor(Math.random() * currentSize);
+                let c = Math.floor(Math.random() * currentSize);
+                if (!board[r][c].isMine) {
+                    board[r][c].isMine = true;
+                    placed++;
+                }
+            }
+
+            // Calculate Neighbor Counts
+            for (let r = 0; r < currentSize; r++) {
+                for (let c = 0; c < currentSize; c++) {
+                    if (!board[r][c].isMine) {
+                        board[r][c].count = getNeighbors(r, c).filter(n => n.isMine).length;
+                    }
+                }
+            }
+            render();
+        }
+
+        function getNeighbors(r, c) {
+            let neighbors = [];
+            for (let i = -1; i <= 1; i++) {
+                for (let j = -1; j <= 1; j++) {
+                    if (i === 0 && j === 0) continue;
+                    if (board[r + i] && board[r + i][c + j]) {
+                        neighbors.push(board[r + i][c + j]);
+                    }
+                }
+            }
+            return neighbors;
+        }
+
+        function render() {
+            const gridDisplay = document.getElementById('grid');
+            gridDisplay.innerHTML = '';
+           
+            for (let r = 0; r < currentSize; r++) {
+                for (let c = 0; c < currentSize; c++) {
+                    const data = board[r][c];
+                    const div = document.createElement('div');
+                    div.className = 'cell';
+                   
+                    if (data.revealed) {
+                        div.classList.add('revealed');
+                        if (data.isMine) {
+                            div.innerText = '💣';
+                            div.classList.add('mine');
+                        } else if (data.count > 0) {
+                            div.innerText = data.count;
+                            div.classList.add('n' + data.count);
+                        }
+                    } else if (data.flagged) {
+                        div.innerText = '🚩';
+                        div.classList.add('flagged');
+                    }
+
+                    div.onclick = () => handleLeftClick(r, c);
+                    div.oncontextmenu = (e) => { e.preventDefault(); handleRightClick(r, c); };
+                    gridDisplay.appendChild(div);
+                }
+            }
+        }
+
+        function handleLeftClick(r, c) {
+            if (gameOver || board[r][c].flagged || board[r][c].revealed) return;
+
+            if (board[r][c].isMine) {
+                gameOver = true;
+                revealAll();
+                document.getElementById('status').innerText = "💥 BOOM!";
+                document.getElementById('status').style.color = "red";
+            } else {
+                revealCell(r, c);
+                if (revealedCount === (currentSize * currentSize) - currentMines) {
+                    gameOver = true;
+                    document.getElementById('status').innerText = "🏆 YOU WIN!";
+                    document.getElementById('status').style.color = "green";
+                }
+            }
+            render();
+        }
+
+        function handleRightClick(r, c) {
+            if (gameOver || board[r][c].revealed) return;
+            board[r][c].flagged = !board[r][c].flagged;
+            render();
+        }
+
+        function revealCell(r, c) {
+            if (board[r][c].revealed || board[r][c].flagged) return;
+            board[r][c].revealed = true;
+            revealedCount++;
+            if (board[r][c].count === 0) {
+                getNeighbors(r, c).forEach(n => revealCell(n.r, n.c));
+            }
+        }
+
+        function revealAll() {
+            board.forEach(row => row.forEach(cell => cell.revealed = true));
+        }
+
+        // Start 10x10 by default
+        initGame();
+    </script>
+</body>
+</html>
